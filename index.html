@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<title>Realtime Classified App</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2563eb">
+
+<!-- Firebase v8 -->
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+<style>
+body{margin:0;font-family:system-ui;background:#f4f6fb}
+header{background:#2563eb;color:#fff;padding:14px;text-align:center}
+.wrap{max-width:900px;margin:auto;padding:14px}
+.hidden{display:none}
+button,input{padding:10px;border-radius:10px;border:1px solid #ccc;width:100%;margin:6px 0}
+button{background:#2563eb;color:#fff;font-weight:700;border:none}
+.card{background:#fff;border-radius:14px;padding:12px;margin-bottom:12px;box-shadow:0 6px 16px rgba(0,0,0,.1)}
+.card img{width:100%;border-radius:10px}
+.admin{background:#eef2ff;padding:12px;border-radius:14px;margin-bottom:16px}
+.row{display:flex;gap:8px}
+.small{font-size:13px;color:#555}
+.install{background:#16a34a}
+.del{background:#ef4444}
+</style>
+</head>
+
+<body>
+<header>
+  Realtime Classified App  
+  <div class="small">Customer View | Admin Panel | Realtime</div>
+</header>
+
+<div class="wrap">
+
+<!-- 🔹 CUSTOMER VIEW -->
+<div id="customerView">
+  <h3>All Products (Live)</h3>
+  <div id="postList"></div>
+
+  <h3>Customer Registration</h3>
+  <input id="cname" placeholder="Your Name">
+  <input id="cphone" placeholder="Phone Number">
+  <button onclick="registerCustomer()">Register</button>
+
+  <button class="install hidden" id="installBtn">Install Web App</button>
+
+  <hr>
+  <button onclick="openAdmin()">Admin Panel</button>
+</div>
+
+<!-- 🔹 ADMIN LOGIN -->
+<div id="adminLogin" class="hidden admin">
+  <h3>Admin Login</h3>
+  <input id="adminPass" placeholder="Admin Password">
+  <button onclick="adminLogin()">Login</button>
+</div>
+
+<!-- 🔹 ADMIN PANEL -->
+<div id="adminPanel" class="hidden admin">
+  <h3>Admin Panel</h3>
+
+  <input id="title" placeholder="Product Title">
+  <input id="price" placeholder="Price">
+  <input id="location" placeholder="Location">
+  <input id="image" placeholder="Image URL">
+  <button onclick="publishPost()">Publish Product</button>
+
+  <h4>Send Notification</h4>
+  <input id="noteText" placeholder="Notification text">
+  <button onclick="sendNotification()">Send</button>
+</div>
+
+<!-- 🔔 Notifications -->
+<div id="notifications"></div>
+
+</div>
+
+<script>
+/* ========== FIREBASE CONFIG (নিজেরটা বসাবেন) ========== */
+firebase.initializeApp({
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  databaseURL: "https://YOUR_PROJECT-default-rtdb.firebaseio.com",
+  projectId: "YOUR_PROJECT"
+});
+var db = firebase.database();
+
+/* ========== CUSTOMER REALTIME VIEW ========== */
+db.ref("posts").on("value", snap=>{
+  postList.innerHTML="";
+  snap.forEach(c=>{
+    let d=c.val();
+    postList.innerHTML+=`
+      <div class="card">
+        <img src="${d.image}">
+        <h4>${d.title}</h4>
+        <p>₹ ${d.price}</p>
+        <small>${d.location}</small>
+      </div>`;
+  });
+});
+
+/* ========== CUSTOMER REGISTRATION ========== */
+function registerCustomer(){
+  db.ref("customers").push().set({
+    name:cname.value,
+    phone:cphone.value,
+    time:Date.now()
+  });
+  alert("Registration Successful");
+  cname.value=cphone.value="";
+}
+
+/* ========== ADMIN SYSTEM ========== */
+const ADMIN_PASS="787648255";
+let isAdmin=false;
+
+function openAdmin(){
+  customerView.classList.add("hidden");
+  adminLogin.classList.remove("hidden");
+}
+
+function adminLogin(){
+  if(adminPass.value===ADMIN_PASS){
+    isAdmin=true;
+    adminLoginBox();
+  }else alert("Wrong Password");
+}
+function adminLoginBox(){
+  adminLogin.classList.add("hidden");
+  adminPanel.classList.remove("hidden");
+}
+
+/* ========== ADMIN WRITE / DELETE ========== */
+function publishPost(){
+  db.ref("posts").push().set({
+    title:title.value,
+    price:price.value,
+    location:location.value,
+    image:image.value,
+    time:Date.now()
+  });
+  title.value=price.value=location.value=image.value="";
+}
+
+/* ========== NOTIFICATION SYSTEM ========== */
+function sendNotification(){
+  db.ref("notifications").push().set({
+    text:noteText.value,
+    time:Date.now()
+  });
+  noteText.value="";
+}
+db.ref("notifications").limitToLast(5).on("value",snap=>{
+  notifications.innerHTML="";
+  snap.forEach(c=>{
+    notifications.innerHTML+=`<div class="card">🔔 ${c.val().text}</div>`;
+  });
+});
+
+/* ========== PWA INSTALL ========== */
+let deferredPrompt;
+window.addEventListener("beforeinstallprompt",e=>{
+  e.preventDefault();
+  deferredPrompt=e;
+  installBtn.classList.remove("hidden");
+});
+installBtn.onclick=()=>deferredPrompt.prompt();
+
+/* ========== SERVICE WORKER ========== */
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("sw.js");
+}
+</script>
+
+</body>
+</html>
